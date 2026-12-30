@@ -1,0 +1,29 @@
+name: Make video
+on:
+  workflow_dispatch:
+    inputs:
+      topic: { description: "What is the video about?", required: true }
+      language: { type: choice, options: [Malayalam, English] }
+      seconds: { type: choice, options: ["60", "120", "180"] }
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: mkdir out && cd out && python3 ../video/make.py
+        env:
+          TOPIC: ${{ inputs.topic }}
+          LANGUAGE: ${{ inputs.language }}
+          SECONDS: ${{ inputs.seconds }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: |
+            out/reel.mp4
+            out/story.json
