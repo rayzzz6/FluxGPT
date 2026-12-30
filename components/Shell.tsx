@@ -2,39 +2,38 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { sections, slug } from "@/lib/nav";
 import { supabase } from "@/lib/supabase";
+
+const links = [["/", "Home"], ["/ai-workspace", "AI Workspace"], ["/connections", "Connections"]];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(!supabase);
+  const [email, setEmail] = useState<string | null>(null);
   useEffect(() => {
-    supabase?.auth.getSession().then(({ data }) => {
-      if (!data.session && path !== "/login") router.replace("/login");
-      else setReady(true);
+    if (path === "/login") return;
+    const sub = supabase?.auth.onAuthStateChange((_, s) => {
+      if (s) setEmail(s.user.email ?? "");
+      else { setEmail(null); router.replace("/login"); }
     });
+    return () => sub?.data.subscription.unsubscribe();
   }, [path, router]);
-  if (!ready && path !== "/login") return <p className="p-6">Loading…</p>;
+  if (path === "/login") return <>{children}</>;
+  if (email === null) return <p className="p-6">{supabase ? "Loading…" : "Sign-in is not set up yet."}</p>;
   return (
     <div className="min-h-screen md:flex">
-      <header className="border-b border-line p-4 md:w-60 md:border-b-0 md:border-r">
-        <div className="flex justify-between">
-          <Link href="/" className="text-xl font-bold">FluxGPT</Link>
-          <button className="md:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>Menu</button>
-        </div>
-        <nav className={`${open ? "block" : "hidden"} mt-4 md:block`}>
-          {["Overview", ...sections].map((s) => {
-            const href = s === "Overview" ? "/" : `/${slug(s)}`;
-            return <Link key={s} href={href} onClick={() => setOpen(false)} className={`block py-2 ${path === href ? "text-flux" : "text-zinc-400"}`}>{s}</Link>;
-          })}
+      <header className="border-b border-line bg-panel p-4 md:flex md:w-64 md:flex-col md:border-b-0 md:border-r">
+        <Link href="/" className="text-2xl font-bold">FluxGPT</Link>
+        <nav className="mt-4 flex gap-1 overflow-x-auto md:flex-col">
+          {links.map(([href, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
+            className={`whitespace-nowrap rounded-lg px-3 py-2 ${path === href ? "bg-flux text-ink" : "text-muted"}`}>{name}</Link>)}
         </nav>
+        <div className="mt-3 flex justify-between gap-3 text-sm text-muted md:mt-auto md:flex-col">
+          <span className="truncate">{email}</span>
+          <button className="link text-left" onClick={() => supabase?.auth.signOut()}>Sign out</button>
+        </div>
       </header>
-      <main className="flex-1 p-6 md:p-10">
-        {!supabase && <p className="mb-6 text-flux">Demo mode: add your Supabase keys to turn on sign-in.</p>}
-        {children}
-      </main>
+      <main className="flex-1 p-5 md:p-10">{children}</main>
     </div>
   );
 }

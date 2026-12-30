@@ -19,7 +19,21 @@ async function getJson(url: string, token: string) {
   return res.json();
 }
 
+// AI keys are checked by listing models, which costs nothing.
+const ai = (id: string, name: string, url: string, headers: (k: string) => Record<string, string>): Connector => ({
+  id, name, auth: "api_key", permissions: "Paste an API key. The provider bills your API usage.",
+  actions: ["Run tasks"], rateLimit: "Set by your provider plan",
+  async verify(key) {
+    const res = await fetch(url, { headers: headers(key), cache: "no-store", signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`${name} rejected this key (error ${res.status}).`);
+    return `Key ending ${key.slice(-4)}`;
+  },
+});
+
 export const connectors: Connector[] = [
+  ai("anthropic", "Claude", "https://api.anthropic.com/v1/models", (k) => ({ "x-api-key": k, "anthropic-version": "2023-06-01" })),
+  ai("openai", "ChatGPT (OpenAI)", "https://api.openai.com/v1/models", (k) => ({ Authorization: `Bearer ${k}` })),
+  ai("gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/models", (k) => ({ "x-goog-api-key": k })),
   {
     id: "github", name: "GitHub", auth: "api_key",
     permissions: "Fine-grained token with read-only access",

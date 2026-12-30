@@ -1,3 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap");
 @tailwind base;@tailwind components;@tailwind utilities;
-body{@apply bg-ink text-white antialiased;}
+body{@apply bg-ink text-white antialiased;font-family:Sora,system-ui,sans-serif;color-scheme:dark;}
 :focus-visible{@apply outline outline-2 outline-flux;}
+@layer components{
+ input,select,textarea{@apply w-full rounded-xl border border-line bg-ink p-3;}
+ .card{@apply rounded-2xl border border-line bg-panel p-6;}
+ .btn{@apply rounded-xl bg-flux px-4 py-3 font-semibold text-ink disabled:opacity-40;}
+ .link{@apply text-sm text-flux underline-offset-4 hover:underline;}
+}

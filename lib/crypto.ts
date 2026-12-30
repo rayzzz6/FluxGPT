@@ -1,4 +1,4 @@
-import { createCipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 export function encrypt(text: string) {
   const key = Buffer.from(process.env.ENCRYPTION_KEY ?? "", "hex");
@@ -7,4 +7,11 @@ export function encrypt(text: string) {
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
   return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64")).join(".");
+}
+
+export function decrypt(value: string) {
+  const [iv, tag, data] = value.split(".").map((s) => Buffer.from(s, "base64"));
+  const d = createDecipheriv("aes-256-gcm", Buffer.from(process.env.ENCRYPTION_KEY ?? "", "hex"), iv, { authTagLength: 16 });
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(data), d.final()]).toString("utf8");
 }
