@@ -1,0 +1,37 @@
+{
+ "characters": "Main hero: blocky player with black hair, red hoodie, blue pants, same in every shot",
+ "scenes": [
+  {
+   "narration": "എല്ലാവരും സ്വന്തം ലോകത്ത് തിരക്കിലാണ്... പക്ഷേ എനിക്ക് ഒരു നല്ല കൂട്ടത്തെ വേണമായിരുന്നു.",
+   "picture": "He walks alone through a village at sunset"
+  },
+  {
+   "narration": "അങ്ങനെയാണ് ഞാൻ CentricXMC-ൽ എത്തിയത്... ഇവിടെ ഞാൻ ഒറ്റയ്ക്കല്ലായിരുന്നു!",
+   "picture": "He steps out of a glowing purple portal into a lush survival world, players waving"
+  },
+  {
+   "narration": "പുതിയ കൂട്ടുകാർ... സ്വന്തം ബേസുകൾ... ഒരുപാട് ചിരിയും ഒരുപാട് അഡ്വഞ്ചറും!",
+   "picture": "He and friends build a base and mine ores, laughing"
+  },
+  {
+   "narration": "പക്ഷേ ഇവിടെ എല്ലാം അത്ര എളുപ്പമല്ല... ബേസുകൾ ആക്രമിക്കപ്പെടും, സാധനങ്ങൾ നഷ്ടപ്പെടും... അതിജീവിക്കണം!",
+   "picture": "Night raid on the base, intense PvP sword battle, allies defending"
+  },
+  {
+   "narration": "ഇത് വെറുമൊരു Minecraft server അല്ല... നമ്മുടെ സ്വന്തം ലോകമാണ്!",
+   "picture": "He and friends on a castle wall overlooking their kingdom"
+  },
+  {
+   "narration": "നീയും വരില്ലേ? പുതിയൊരു യാത്ര തുടങ്ങാം... CentricXMC-ൽ കാണാം!",
+   "picture": "He turns to the viewer and beckons beside the glowing portal"
+  }
+ ],
+ "end_picture": "All players standing together before a huge castle",
+ "end_text": [
+  "CENTRICXMC",
+  "YOUR NEXT ADVENTURE STARTS HERE",
+  "JAVA + BEDROCK",
+  "JOIN NOW",
+  "discord.gg/9gbcQ55Wg"
+ ]
+}

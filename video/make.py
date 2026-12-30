@@ -2,7 +2,8 @@ import base64, json, os, subprocess as sp, time, urllib.request as ur, urllib.er
 
 TOPIC, LANG, SECONDS = os.environ["TOPIC"], os.environ["LANGUAGE"], int(os.environ["SECONDS"])
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
-FLUX = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-schnell"
+FLUX = "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b"
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 def post(url, body, headers):
     for attempt in range(6):
@@ -32,14 +33,23 @@ def story():
     return json.loads(part["text"])
 
 def picture(text, path):
-    d = post(FLUX, {"prompt": f"Voxel block-world video game art, cubic characters, no text. {text}",
-                    "width": 768, "height": 1344, "steps": 4, "seed": 7},
-             {"Authorization": f"Bearer {os.environ['NVIDIA_API_KEY']}"})
-    data = d["artifacts"][0]["base64"] if "artifacts" in d else d["image"]
+    text = "Minecraft-style voxel game screenshot, cubic block characters, shader lighting, no text. " + text
+    cf, token = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
+    if cf and token:
+        d = post(f"https://api.cloudflare.com/client/v4/accounts/{cf}/ai/run/@cf/black-forest-labs/flux-1-schnell",
+                 {"prompt": text, "steps": 4}, {"Authorization": f"Bearer {token}"})
+        data = d["result"]["image"]
+    else:
+        d = post(FLUX, {"prompt": text, "width": 768, "height": 1344, "steps": 4, "seed": 7},
+                 {"Authorization": f"Bearer {os.environ['NVIDIA_API_KEY']}"})
+        art = d["artifacts"][0]
+        if art.get("finishReason") == "CONTENT_FILTERED":
+            raise SystemExit("NVIDIA filtered the picture. Add the Cloudflare secrets CF_ACCOUNT_ID and CF_API_TOKEN.")
+        data = art["base64"]
     open(path, "wb").write(base64.b64decode(data))
 
 def voice(text, path):
-    part = gemini("gemini-3.8-flash-lite-tts", {"contents": [{"role": "user", "parts": [{"text": text}]}],
+    part = gemini("gemini-3.8-flash-lite-tts", {"contents": [{"role": "user", "parts": [{"text": text, "speech_metadata": {"style": "casual Kerala accent, warm, cinematic storyteller"}}]}],
         "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"voice": "Puck"}}}})
     open(path, "wb").write(base64.b64decode(part["inlineData"]["data"]))
 
@@ -61,31 +71,68 @@ def captions(text, seconds, path):
         t = end
     open(path, "w", encoding="utf-8").write("\n".join(lines))
 
-def clip(i):
-    with wave.open(f"{i}.wav") as a:
-        seconds = a.getnframes() / a.getframerate()
-    vf = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-          f"zoompan=z='1+0.12*on/{int(seconds * 30) + 1}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,"
-          f"subtitles={i}.ass")
-    sp.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-i", f"{i}.jpg", "-i", f"{i}.wav",
-            "-vf", vf, "-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", f"{i}.mp4"], check=True)
-    return seconds
+def own(name):
+    for ext in ("mp4", "jpg", "png"):
+        f = os.path.join(HERE, "media", f"{name}.{ext}")
+        if os.path.exists(f):
+            return f
+
+def clip(i, source, seconds):
+    frames = int(seconds * 30) + 1
+    fit = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+    if source.endswith(".mp4"):
+        inp, vf = ["-stream_loop", "-1", "-i", source], fit + "fps=30,"
+    else:
+        inp = ["-loop", "1", "-framerate", "30", "-i", source]
+        vf = fit + f"zoompan=z='1+0.12*on/{frames}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,"
+    vf += f"subtitles={i}.ass,fade=in:d=0.3,fade=out:st={seconds - 0.3:.2f}:d=0.3"
+    sp.run(["ffmpeg", "-y", "-loglevel", "error", *inp, "-i", f"{i}.wav", "-map", "0:v", "-map", "1:a",
+            "-vf", vf, "-af", "apad", "-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", f"{i}.mp4"], check=True)
+
+def endcard(i, lines):
+    captions(" ", 6, f"{i}.ass")
+    head = open(f"{i}.ass", encoding="utf-8").read().split("[Events]")[0]
+    body = "\\N\\N".join(["{\\fs120}" + lines[0], "{\\fs52}" + lines[1], *lines[2:]])
+    open(f"{i}.ass", "w").write(head + "[Events]\nFormat: Start,End,Style,Text\n"
+        f"Dialogue: 0:00:00.00,0:00:06.00,D,{{\\an5\\fs60\\fad(900,0)}}{body}\n")
+    with wave.open(f"{i}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(bytes(48000 * 6))
 
 def main():
-    s = story()
+    fixed = not TOPIC.strip()
+    s = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8")) if fixed else story()
     json.dump(s, open("story.json", "w"), ensure_ascii=False, indent=1)
-    total = 0
-    for i, scene in enumerate(s["scenes"]):
-        print(f"Scene {i + 1}/{len(s['scenes'])}", flush=True)
-        picture(f"{s['characters']}. {scene['picture']}", f"{i}.jpg")
+    scenes = s["scenes"]
+    for i, scene in enumerate(scenes):
+        print(f"Scene {i + 1}/{len(scenes)}", flush=True)
+        source = own(f"scene{i + 1}")
+        if not source:
+            source = f"{i}.jpg"
+            picture(f"{s['characters']}. {scene['picture']}", source)
         voice(scene["narration"], f"{i}.wav")
         with wave.open(f"{i}.wav") as a:
-            captions(scene["narration"], a.getnframes() / a.getframerate(), f"{i}.ass")
-        total += clip(i)
-    open("list.txt", "w").write("".join(f"file '{i}.mp4'\n" for i in range(len(s["scenes"]))))
+            spoken = a.getnframes() / a.getframerate()
+        captions(scene["narration"], spoken, f"{i}.ass")
+        clip(i, source, max(spoken + 0.6, 9 if fixed else 0))
+    n = len(scenes)
+    if fixed:
+        source = own("end")
+        if not source:
+            source = f"{n}.jpg"
+            picture(f"{s['characters']}. {s['end_picture']}", source)
+        endcard(n, s["end_text"])
+        clip(n, source, 6)
+        n += 1
+    open("list.txt", "w").write("".join(f"file '{i}.mp4'\n" for i in range(n)))
     sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", "list.txt", "-c", "copy", "reel.mp4"], check=True)
-    print(f"Done: reel.mp4, {total:.0f} seconds")
+    music = os.path.join(HERE, "media", "music.mp3")
+    if os.path.exists(music):
+        os.rename("reel.mp4", "voice.mp4")
+        sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "voice.mp4", "-stream_loop", "-1", "-i", music, "-filter_complex",
+                "[1:a]volume=0.15[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "reel.mp4"], check=True)
+    print("Done: reel.mp4")
 
 if __name__ == "__main__":
     main()

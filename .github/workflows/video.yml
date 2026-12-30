@@ -2,7 +2,7 @@ name: Make video
 on:
   workflow_dispatch:
     inputs:
-      topic: { description: "What is the video about?", required: true }
+      topic: { description: "Leave empty for the CentricXMC trailer", required: false }
       language: { type: choice, options: [Malayalam, English] }
       seconds: { type: choice, options: ["60", "120", "180"] }
 permissions:
@@ -20,6 +20,8 @@ jobs:
           LANGUAGE: ${{ inputs.language }}
           SECONDS: ${{ inputs.seconds }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
