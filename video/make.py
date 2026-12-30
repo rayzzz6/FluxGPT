@@ -40,7 +40,7 @@ def picture(text, path):
                  {"prompt": text, "steps": 4}, {"Authorization": f"Bearer {token}"})
         data = d["result"]["image"]
     else:
-        d = post(FLUX, {"prompt": text, "width": 768, "height": 1344, "steps": 4, "seed": 7},
+        d = post(FLUX, {"prompt": text, "width": 768, "height": 1344, "steps": 4},
                  {"Authorization": f"Bearer {os.environ['NVIDIA_API_KEY']}"})
         art = d["artifacts"][0]
         if art.get("finishReason") == "CONTENT_FILTERED":
