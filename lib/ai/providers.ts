@@ -22,7 +22,7 @@ async function call(p: ReturnType<typeof find>, path: string, body?: unknown) {
     headers: { ...auth, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
-    signal: AbortSignal.timeout(55000),
+    signal: AbortSignal.timeout(280000),
   });
   if (!res.ok) throw new Error(`${p.id} returned error ${res.status}.`);
   return res.json();

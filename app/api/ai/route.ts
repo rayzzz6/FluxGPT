@@ -3,7 +3,7 @@ import { agents } from "@/lib/ai/agents";
 import { decrypt } from "@/lib/crypto";
 import { available, generate, models } from "@/lib/ai/providers";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(req: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
